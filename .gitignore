@@ -1,0 +1,76 @@
+# -------------------------
+# Python Cache & Build Files
+# -------------------------
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pdb
+*.so
+
+# -------------------------
+# Virtual Environment
+# -------------------------
+.venv/
+venv/
+env/
+ENV/
+
+# -------------------------
+# Jupyter / Notebook
+# -------------------------
+.ipynb_checkpoints/
+*.ipynb_checkpoint
+
+# -------------------------
+# System Files
+# -------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# -------------------------
+# Logs
+# -------------------------
+*.log
+
+# -------------------------
+# Environment / Secrets
+# -------------------------
+.env
+.env.local
+*.secret
+apikey.txt
+API_KEY.txt
+
+# -------------------------
+# Weather / API Dependent Files
+# -------------------------
+ipl_weather.csv
+
+# -------------------------
+# IDE Settings
+# -------------------------
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# -------------------------
+# Packaging
+# -------------------------
+dist/
+build/
+*.egg-info/
+
+# -------------------------
+# Temporary CSV or Generated Data
+# -------------------------
+temp/
+output/
+*.tmp
+
+# -------------------------
+# Windows file conflict patterns
+# -------------------------
+*~
