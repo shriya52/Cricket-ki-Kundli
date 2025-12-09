@@ -2,110 +2,182 @@ import pandas as pd
 import os
 from sklearn.model_selection import train_test_split
 
-print("🚀 Loading IPL dataset...")
+# ==============================================================
+# 1. Load Dataset
+# ==============================================================
 
-# ============================
-# 1. LOAD DATA SAFELY
-# ============================
-df = pd.read_csv(
-    "data/processed/ipl_master_dataset.csv",
-    low_memory=False
-)
+def load_dataset(path):
+    print("📥 Loading dataset...")
+    return pd.read_csv(path, low_memory=False)
 
-print("Dataset loaded:", df.shape)
 
-# ============================
-# 2. BASIC CLEANING
-# ============================
-df = df.drop_duplicates().reset_index(drop=True)
+# ==============================================================
+# 2. Basic Cleaning
+# ==============================================================
 
-# ----------------------------
-# Compute final inning score (target for projected score)
-# ----------------------------
-print("⏳ Computing inning final score...")
+def basic_cleaning(df):
+    print("🧹 Basic cleaning...")
+    df = df.drop_duplicates().reset_index(drop=True)
+    return df
 
-final_scores = (
-    df.groupby(["ID", "innings"])["total_run"]
-      .sum()
-      .rename("inning_final_score")
-      .reset_index()
-)
 
-df = df.merge(final_scores, on=["ID", "innings"], how="left")
+# ==============================================================
+# 3. Shared Feature Engineering (Used for both models)
+# ==============================================================
 
-print("Final score column added!")
+def add_shared_features(df):
+    print("⚙️ Adding shared features...")
 
-# ============================
-# 3. PREPARE FOLDERS
-# ============================
-os.makedirs("data_cleaned/win_model", exist_ok=True)
-os.makedirs("data_cleaned/score_model", exist_ok=True)
+    # Cumulative Runs in an innings
+    df["cumulative_runs"] = df.groupby(["ID", "innings"])["total_run"].cumsum()
 
-print("📁 Output folders ready.")
+    # Decimal over number (e.g., 10.2 → 10 + 2/6)
+    df["over_decimal"] = df["over_number"] + (df["ball_in_over"] / 6)
 
-# ============================
-# 4. WIN PROBABILITY MODEL
-# ============================
-print("🔹 Preparing Win Probability dataset...")
+    # Current Run Rate
+    df["current_run_rate"] = df["cumulative_runs"] / df["over_decimal"].replace(0, 1)
 
-TARGET_WIN = "WinningTeam"
+    # Wickets Fallen
+    df["wickets_fallen"] = df.groupby(["ID", "innings"])["isWicketDelivery"].cumsum()
 
-X_win = df.drop(columns=[TARGET_WIN, "inning_final_score"])
-y_win = df[TARGET_WIN]
+    # Wickets Remaining
+    df["wickets_remaining"] = 10 - df["wickets_fallen"]
 
-# SPLIT
-X_train_win, X_test_win, y_train_win, y_test_win = train_test_split(
-    X_win, y_win, test_size=0.2, random_state=42
-)
+    # Overs Remaining (T20)
+    df["overs_remaining"] = 20 - df["over_decimal"]
 
-# CLEAN NUMERIC ONLY
-numeric_cols_win = X_train_win.select_dtypes(include=["number"]).columns
+    # Inning Phase
+    df["phase"] = pd.cut(
+        df["over_decimal"],
+        bins=[0, 6, 15, 20],
+        labels=["Powerplay", "Middle", "Death"],
+        include_lowest=True
+    )
 
-win_means = X_train_win[numeric_cols_win].mean()
+    return df
 
-X_train_win[numeric_cols_win] = X_train_win[numeric_cols_win].fillna(win_means)
-X_test_win[numeric_cols_win] = X_test_win[numeric_cols_win].fillna(win_means)
 
-# SAVE
-X_train_win.to_csv("data_cleaned/win_model/X_train_win.csv", index=False)
-X_test_win.to_csv("data_cleaned/win_model/X_test_win.csv", index=False)
-y_train_win.to_csv("data_cleaned/win_model/y_train_win.csv", index=False)
-y_test_win.to_csv("data_cleaned/win_model/y_test_win.csv", index=False)
+# ==============================================================
+# 4. Projected Score Feature Engineering
+# ==============================================================
 
-print("✅ Win Probability dataset saved.")
+def add_projected_score_features(df):
+    print("📈 Adding projected score features...")
 
-# ============================
-# 5. PROJECTED SCORE MODEL
-# ============================
-print("🔹 Preparing Projected Score dataset...")
+    # Runs in last 12 balls (~2 overs)
+    df["last_12_balls_runs"] = (
+        df.groupby(["ID", "innings"])["total_run"]
+          .rolling(window=12, min_periods=1)
+          .sum()
+          .reset_index(level=[0, 1], drop=True)
+    )
 
-TARGET_SCORE = "inning_final_score"
+    # Acceleration (momentum)
+    df["acceleration"] = (df["last_12_balls_runs"] / 2) - df["current_run_rate"]
 
-X_score = df.drop(columns=[TARGET_SCORE, "WinningTeam"])
-y_score = df[TARGET_SCORE]
+    return df
 
-# SPLIT
-X_train_score, X_test_score, y_train_score, y_test_score = train_test_split(
-    X_score, y_score, test_size=0.2, random_state=42
-)
 
-# CLEAN NUMERIC ONLY
-numeric_cols_score = X_train_score.select_dtypes(include=["number"]).columns
+# ==============================================================
+# 5. Win Probability Feature Engineering
+# ==============================================================
 
-score_means = X_train_score[numeric_cols_score].mean()
+def add_win_probability_features(df):
+    print("🎯 Adding win probability features...")
 
-X_train_score[numeric_cols_score] = X_train_score[numeric_cols_score].fillna(score_means)
-X_test_score[numeric_cols_score] = X_test_score[numeric_cols_score].fillna(score_means)
+    # Compute inning totals (final score)
+    inning_totals = df.groupby(["ID", "innings"])["total_run"].sum().reset_index()
+    inning_totals.rename(columns={"total_run": "inning_total"}, inplace=True)
 
-# SAVE
-X_train_score.to_csv("data_cleaned/score_model/X_train_score.csv", index=False)
-X_test_score.to_csv("data_cleaned/score_model/X_test_score.csv", index=False)
-y_train_score.to_csv("data_cleaned/score_model/y_train_score.csv", index=False)
-y_test_score.to_csv("data_cleaned/score_model/y_test_score.csv", index=False)
+    df = df.merge(inning_totals, on=["ID", "innings"], how="left")
 
-print("✅ Projected Score dataset saved.")
+    # Target only applies to 2nd innings
+    df["target"] = df.groupby("ID")["inning_total"].shift(1)
 
-# ============================
-# DONE
-# ============================
-print("\n🎉 ALL DATASETS HAVE BEEN CLEANED, SPLIT AND SAVED SUCCESSFULLY!")
+    # Required Run Rate
+    df["required_run_rate"] = (
+        (df["target"] - df["cumulative_runs"]) /
+        df["overs_remaining"].replace(0, 0.1)
+    )
+
+    # Run Rate Difference
+    df["run_rate_diff"] = df["current_run_rate"] - df["required_run_rate"]
+
+    return df
+
+
+# ==============================================================
+# 6. Prepare Final Datasets
+# ==============================================================
+
+def prepare_datasets(df):
+    print("📦 Preparing final datasets...")
+
+    # Create inning_final_score for projected score model
+    df["inning_final_score"] = df.groupby(["ID", "innings"])["total_run"].transform("sum")
+
+    # WIN MODEL inputs
+    X_win = df.drop(columns=["WinningTeam", "inning_final_score"])
+    y_win = df["WinningTeam"]
+
+    # SCORE MODEL inputs
+    X_score = df.drop(columns=["WinningTeam"])
+    y_score = df["inning_final_score"]
+
+    return X_win, y_win, X_score, y_score
+
+
+# ==============================================================
+# 7. Split + Clean Numeric Columns (No Leakage)
+# ==============================================================
+
+def split_and_clean(X, y, output_folder):
+
+    print(f"✂️ Splitting dataset for: {output_folder}")
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y,
+        test_size=0.2,
+        random_state=42
+    )
+
+    # Numeric-only cleaning
+    numeric_cols = X_train.select_dtypes(include=["number"]).columns
+    means = X_train[numeric_cols].mean()
+
+    X_train[numeric_cols] = X_train[numeric_cols].fillna(means)
+    X_test[numeric_cols] = X_test[numeric_cols].fillna(means)
+
+    os.makedirs(output_folder, exist_ok=True)
+
+    X_train.to_csv(f"{output_folder}/X_train.csv", index=False)
+    X_test.to_csv(f"{output_folder}/X_test.csv", index=False)
+    y_train.to_csv(f"{output_folder}/y_train.csv", index=False)
+    y_test.to_csv(f"{output_folder}/y_test.csv", index=False)
+
+    print(f"✅ Saved cleaned datasets to {output_folder}")
+
+
+# ==============================================================
+# 8. Full Pipeline Runner
+# ==============================================================
+
+def run_pipeline():
+
+    df = load_dataset("data/processed/ipl_master_dataset.csv")
+    df = basic_cleaning(df)
+
+    df = add_shared_features(df)
+    df = add_projected_score_features(df)
+    df = add_win_probability_features(df)
+
+    X_win, y_win, X_score, y_score = prepare_datasets(df)
+
+    split_and_clean(X_win, y_win, "data_cleaned/win_model")
+    split_and_clean(X_score, y_score, "data_cleaned/score_model")
+
+    print("\n🎉 PIPELINE COMPLETE — New datasets generated successfully!")
+
+
+if __name__ == "__main__":
+    run_pipeline()
