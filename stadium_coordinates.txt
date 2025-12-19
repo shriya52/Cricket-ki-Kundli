@@ -1,0 +1,19 @@
+Stadium,lat,lon
+Wankhede Stadium,18.9389,72.8258
+Eden Gardens,22.5646,88.3433
+M. Chinnaswamy Stadium,12.9788,77.5996
+MA Chidambaram Stadium,13.0627,80.2793
+Narendra Modi Stadium,23.0925,72.5972
+Arun Jaitley Stadium,28.6381,77.2431
+Punjab Cricket Association IS Bindra Stadium,30.6915,76.7340
+Sawai Mansingh Stadium,26.8902,75.8034
+Rajiv Gandhi International Stadium,17.4065,78.5505
+Maharashtra Cricket Association Stadium,18.5822,73.9197
+Green Park Stadium,26.4600,80.3466
+Ekana Cricket Stadium,26.8467,80.9462
+Holkar Cricket Stadium,22.7170,75.8780
+Barsapara Cricket Stadium,26.1158,91.7086
+Himachal Pradesh Cricket Association Stadium,32.2169,76.3234
+Newlands,-33.9790,18.4689
+SuperSport Park,-25.8597,28.2076
+Kingsmead,-29.8584,31.0292
